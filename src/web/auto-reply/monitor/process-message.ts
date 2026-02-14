@@ -130,11 +130,15 @@ export async function processMessage(params: {
   maxMediaTextChunkLimit?: number;
   groupHistory?: GroupHistoryEntry[];
   suppressGroupHistoryClear?: boolean;
+  /** When set (e.g. by multi-user router), use this path for session store instead of config default. */
+  sessionStorePathOverride?: string;
 }) {
   const conversationId = params.msg.conversationId ?? params.msg.from;
-  const storePath = resolveStorePath(params.cfg.session?.store, {
-    agentId: params.route.agentId,
-  });
+  const storePath =
+    params.sessionStorePathOverride ??
+    resolveStorePath(params.cfg.session?.store, {
+      agentId: params.route.agentId,
+    });
   const envelopeOptions = resolveEnvelopeFormatOptions(params.cfg);
   const previousTimestamp = readSessionUpdatedAt({
     storePath,

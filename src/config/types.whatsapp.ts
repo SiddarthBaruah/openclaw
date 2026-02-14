@@ -100,6 +100,13 @@ export type WhatsAppConfig = {
   debounceMs?: number;
   /** Heartbeat visibility settings for this channel. */
   heartbeat?: ChannelHeartbeatVisibilityConfig;
+  /** Multi-user router: per-phone session segregation and optional invite-code gatekeeper. */
+  router?: {
+    enabled?: boolean;
+    inviteCodeRequired?: boolean;
+    dbPath?: string;
+    allowFrom?: string[];
+  };
 };
 
 export type WhatsAppAccountConfig = {

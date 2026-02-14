@@ -6,6 +6,7 @@ import type { EchoTracker } from "./echo.js";
 import type { GroupHistoryEntry } from "./group-gating.js";
 import { loadConfig } from "../../../config/config.js";
 import { logVerbose } from "../../../globals.js";
+import { getOrCreateRouterDb, handleRouterMessage } from "../../../router/index.js";
 import { resolveAgentRoute } from "../../../routing/resolve-route.js";
 import { buildGroupHistoryKey } from "../../../routing/session-key.js";
 import { normalizeE164 } from "../../../utils.js";
@@ -37,6 +38,7 @@ export function createWebOnMessageHandler(params: {
     opts?: {
       groupHistory?: GroupHistoryEntry[];
       suppressGroupHistoryClear?: boolean;
+      sessionStorePathOverride?: string;
     },
   ) =>
     processMessage({
@@ -58,6 +60,7 @@ export function createWebOnMessageHandler(params: {
       buildCombinedEchoKey: params.echoTracker.buildCombinedKey,
       groupHistory: opts?.groupHistory,
       suppressGroupHistoryClear: opts?.suppressGroupHistoryClear,
+      sessionStorePathOverride: opts?.sessionStorePathOverride,
     });
 
   return async (msg: WebInboundMsg) => {
@@ -149,6 +152,27 @@ export function createWebOnMessageHandler(params: {
       }
     }
 
+    let routerSessionOverride: string | undefined;
+    const routerConfig = params.cfg.channels?.whatsapp?.router;
+    if (msg.chatType !== "group" && routerConfig?.enabled) {
+      const phoneE164 = msg.senderE164 ?? normalizeE164(peerId) ?? msg.from ?? "";
+      if (phoneE164) {
+        const db = getOrCreateRouterDb(routerConfig);
+        const result = handleRouterMessage(db, routerConfig, {
+          phoneE164,
+          messageBody: msg.body ?? "",
+          agentId: route.agentId,
+        });
+        if (!result.ok) {
+          if (result.sendMessage) {
+            await msg.reply(result.sendMessage);
+          }
+          return;
+        }
+        routerSessionOverride = result.sessionStorePath;
+      }
+    }
+
     // Broadcast groups: when we'd reply anyway, run multiple agents.
     // Does not bypass group mention/activation gating above.
     if (
@@ -165,6 +189,8 @@ export function createWebOnMessageHandler(params: {
       return;
     }
 
-    await processForRoute(msg, route, groupHistoryKey);
+    await processForRoute(msg, route, groupHistoryKey, {
+      sessionStorePathOverride: routerSessionOverride,
+    });
   };
 }
