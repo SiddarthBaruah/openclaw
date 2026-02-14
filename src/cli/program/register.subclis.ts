@@ -182,6 +182,14 @@ const entries: SubCliEntry[] = [
     },
   },
   {
+    name: "router",
+    description: "Multi-user WhatsApp router (invite codes)",
+    register: async (program) => {
+      const mod = await import("../router-cli.js");
+      mod.registerRouterCli(program);
+    },
+  },
+  {
     name: "plugins",
     description: "Plugin management",
     register: async (program) => {

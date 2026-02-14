@@ -44,6 +44,14 @@ function openDb(dbPath: string): DatabaseSync {
   return db;
 }
 
+export type InviteCodeRow = {
+  code: string;
+  created_at: number;
+  expires_at: number | null;
+  used_at: number | null;
+  used_by_user_id: string | null;
+};
+
 export type RouterDb = {
   getUserIdByPhone(phoneE164: string): string | null;
   getOrCreateUser(phoneE164: string, agentId: string, ensureSessionsDir: (userId: string) => string): UserMapping;
@@ -52,6 +60,7 @@ export type RouterDb = {
   createInviteCode(expiresAtMs?: number): string;
   validateInviteCode(code: string): boolean;
   useInviteCode(code: string, userId: string): void;
+  listInviteCodes(): InviteCodeRow[];
   recordPendingAuth(phoneE164: string, codeAttempt?: string): void;
   close(): void;
 };
@@ -149,6 +158,15 @@ export function openRouterDb(opts?: RouterDbOptions): RouterDb {
     useInviteCode(code: string, userId: string): void {
       const now = Date.now();
       db.prepare("UPDATE invite_codes SET used_at = ?, used_by_user_id = ? WHERE code = ?").run(now, userId, code.trim());
+    },
+
+    listInviteCodes(): InviteCodeRow[] {
+      const rows = db
+        .prepare(
+          "SELECT code, created_at, expires_at, used_at, used_by_user_id FROM invite_codes ORDER BY created_at DESC",
+        )
+        .all() as InviteCodeRow[];
+      return rows;
     },
 
     recordPendingAuth(phoneE164: string, codeAttempt?: string): void {

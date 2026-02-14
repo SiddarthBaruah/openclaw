@@ -4,7 +4,7 @@
  */
 
 export type { RouterConfig, UserMapping, GatekeeperResult, RoutedMessageContext } from "./types.js";
-export type { RouterDb, RouterDbOptions } from "./db/sqlite.js";
+export type { RouterDb, RouterDbOptions, InviteCodeRow } from "./db/sqlite.js";
 export { openRouterDb } from "./db/sqlite.js";
 export { resolveRouterDbPath, resolveRouterUserSessionStorePath, ensureRouterUserSessionsDir } from "./paths.js";
 export { runGatekeeper, extractInviteCodeFromMessage } from "./gatekeeper.js";
