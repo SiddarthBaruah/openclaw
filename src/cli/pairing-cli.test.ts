@@ -15,7 +15,7 @@ const normalizeChannelId = vi.fn((raw: string) => {
   if (raw === "imsg") {
     return "imessage";
   }
-  if (["telegram", "discord", "imessage"].includes(raw)) {
+  if (["telegram", "discord", "imessage", "whatsapp"].includes(raw)) {
     return raw;
   }
   return null;
@@ -23,7 +23,13 @@ const normalizeChannelId = vi.fn((raw: string) => {
 const getPairingAdapter = vi.fn((channel: string) => ({
   idLabel: pairingIdLabels[channel] ?? "userId",
 }));
-const listPairingChannels = vi.fn(() => ["telegram", "discord", "imessage"]);
+const listPairingChannels = vi.fn(() => ["telegram", "discord", "imessage", "whatsapp"]);
+const ensureRouterUserForPairingApproval = vi.fn();
+
+vi.mock("../router/index.js", () => ({
+  ensureRouterUserForPairingApproval: (...args: unknown[]) =>
+    ensureRouterUserForPairingApproval(...args),
+}));
 
 vi.mock("../pairing/pairing-store.js", () => ({
   listChannelPairingRequests,
@@ -40,8 +46,9 @@ vi.mock("../channels/plugins/index.js", () => ({
   normalizeChannelId,
 }));
 
+const loadConfigMock = vi.fn().mockReturnValue({});
 vi.mock("../config/config.js", () => ({
-  loadConfig: vi.fn().mockReturnValue({}),
+  loadConfig: () => loadConfigMock(),
 }));
 
 describe("pairing cli", () => {
@@ -77,7 +84,7 @@ describe("pairing cli", () => {
     await program.parseAsync(["pairing", "list", "--channel", "telegram"], {
       from: "user",
     });
-    const output = log.mock.calls.map((call) => call.join(" ")).join("\n");
+    const output = log.mock.calls.map((call: unknown[]) => call.join(" ")).join("\n");
     expect(output).toContain("telegramUserId");
     expect(output).toContain("123");
   });
@@ -139,7 +146,7 @@ describe("pairing cli", () => {
     await program.parseAsync(["pairing", "list", "--channel", "discord"], {
       from: "user",
     });
-    const output = log.mock.calls.map((call) => call.join(" ")).join("\n");
+    const output = log.mock.calls.map((call: unknown[]) => call.join(" ")).join("\n");
     expect(output).toContain("discordUserId");
     expect(output).toContain("999");
   });
@@ -167,6 +174,44 @@ describe("pairing cli", () => {
     expect(approveChannelPairingCode).toHaveBeenCalledWith({
       channel: "telegram",
       code: "ABCDEFGH",
+    });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Approved"));
+    expect(ensureRouterUserForPairingApproval).not.toHaveBeenCalled();
+  });
+
+  it("creates router user when approving WhatsApp pairing and router is enabled", async () => {
+    const { registerPairingCli } = await import("./pairing-cli.js");
+    loadConfigMock.mockReturnValue({
+      channels: {
+        whatsapp: {
+          router: { enabled: true, inviteCodeRequired: true },
+        },
+      },
+    });
+    approveChannelPairingCode.mockResolvedValueOnce({
+      id: "+15551234567",
+      entry: {
+        id: "+15551234567",
+        code: "T8SWENR6",
+        createdAt: "2026-01-08T00:00:00Z",
+        lastSeenAt: "2026-01-08T00:00:00Z",
+      },
+    });
+
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const program = new Command();
+    program.name("test");
+    registerPairingCli(program);
+    await program.parseAsync(["pairing", "approve", "whatsapp", "T8SWENR6"], {
+      from: "user",
+    });
+
+    expect(approveChannelPairingCode).toHaveBeenCalledWith({
+      channel: "whatsapp",
+      code: "T8SWENR6",
+    });
+    expect(ensureRouterUserForPairingApproval).toHaveBeenCalledWith("+15551234567", {
+      routerConfig: { enabled: true, inviteCodeRequired: true },
     });
     expect(log).toHaveBeenCalledWith(expect.stringContaining("Approved"));
   });

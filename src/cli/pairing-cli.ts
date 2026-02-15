@@ -8,6 +8,7 @@ import {
   listChannelPairingRequests,
   type PairingChannel,
 } from "../pairing/pairing-store.js";
+import { ensureRouterUserForPairingApproval } from "../router/index.js";
 import { defaultRuntime } from "../runtime.js";
 import { formatDocsLink } from "../terminal/links.js";
 import { renderTable } from "../terminal/table.js";
@@ -134,6 +135,13 @@ export function registerPairingCli(program: Command) {
       });
       if (!approved) {
         throw new Error(`No pending pairing request found for code: ${String(resolvedCode)}`);
+      }
+
+      if (channel === "whatsapp") {
+        const cfg = loadConfig();
+        ensureRouterUserForPairingApproval(approved.id, {
+          routerConfig: cfg.channels?.whatsapp?.router,
+        });
       }
 
       defaultRuntime.log(
