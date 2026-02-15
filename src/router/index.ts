@@ -13,3 +13,7 @@ export { handleRouterMessage } from "./core.js";
 export type { RouterHandleInput, RouterHandleResult } from "./core.js";
 export { CREATE_TABLES, ROUTER_SCHEMA_VERSION } from "./schema.js";
 export { getOrCreateRouterDb } from "./router-db-singleton.js";
+export {
+  ensureRouterUserForPairingApproval,
+  type EnsureRouterUserForPairingApprovalOptions,
+} from "./ensure-router-user.js";
