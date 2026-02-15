@@ -6,6 +6,7 @@ import type { EchoTracker } from "./echo.js";
 import type { GroupHistoryEntry } from "./group-gating.js";
 import { loadConfig } from "../../../config/config.js";
 import { logVerbose } from "../../../globals.js";
+import type { RouterConfig } from "../../../router/types.js";
 import { getOrCreateRouterDb, handleRouterMessage } from "../../../router/index.js";
 import { resolveAgentRoute } from "../../../routing/resolve-route.js";
 import { buildGroupHistoryKey } from "../../../routing/session-key.js";
@@ -157,8 +158,14 @@ export function createWebOnMessageHandler(params: {
     if (msg.chatType !== "group" && routerConfig?.enabled) {
       const phoneE164 = msg.senderE164 ?? normalizeE164(peerId) ?? msg.from ?? "";
       if (phoneE164) {
-        const db = getOrCreateRouterDb(routerConfig);
-        const result = handleRouterMessage(db, routerConfig, {
+        const config: RouterConfig = {
+          enabled: true,
+          inviteCodeRequired: routerConfig.inviteCodeRequired ?? false,
+          dbPath: routerConfig.dbPath,
+          allowFrom: routerConfig.allowFrom,
+        };
+        const db = getOrCreateRouterDb(config);
+        const result = handleRouterMessage(db, config, {
           phoneE164,
           messageBody: msg.body ?? "",
           agentId: route.agentId,
